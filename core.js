@@ -1,7 +1,7 @@
 'use strict';
 /* Tagalify core: storage, data, audio (recordings > files > speech), rich text and lesson blocks. */
 
-const APP_VERSION = '2.01';
+const APP_VERSION = '2.02';
 const KEY = 'tagalify.v1';
 const DEFAULTS = { newPerDay: 10, direction: 'mixed', sound: true, theme: 'auto', size: 1, voice: '', rate: 0.9 };
 
@@ -17,10 +17,10 @@ function loadDb() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
     if (d && typeof d === 'object') {
-      return { cards: d.cards || {}, log: d.log || {}, lessons: d.lessons || {}, settings: { ...DEFAULTS, ...(d.settings || {}) }, savedAt: d.savedAt || 0 };
+      return { cards: d.cards || {}, log: d.log || {}, lessons: d.lessons || {}, settings: { ...DEFAULTS, ...(d.settings || {}) }, edits: d.edits || {}, savedAt: d.savedAt || 0 };
     }
   } catch (e) { /* start fresh */ }
-  return { cards: {}, log: {}, lessons: {}, settings: { ...DEFAULTS }, savedAt: 0 };
+  return { cards: {}, log: {}, lessons: {}, settings: { ...DEFAULTS }, edits: {}, savedAt: 0 };
 }
 function save(quiet) {
   if (!quiet) db.savedAt = Date.now();
@@ -130,15 +130,43 @@ async function migrateRecs() {
   } catch (e) { /* ignore */ }
 }
 
+/* ---------- your own edits to words (db.edits, backed up with your progress) ---------- */
+function applyEdits() {
+  const ed = db.edits || {};
+  lessons.forEach((L) => {
+    if (!L.allVocab) return;
+    L.vocab = [];
+    L.allVocab.forEach((v) => {
+      v.tl = v.orig.tl; v.en = v.orig.en; v.say = v.orig.say; v.edited = false;
+      const e = ed[v.key];
+      if (e && !e.hide) {
+        if (e.tl) { v.tl = e.tl; v.say = ''; }
+        if (e.en) v.en = e.en;
+        v.edited = true;
+      }
+      if (e && e.hide) words.delete(v.key); else { words.set(v.key, v); L.vocab.push(v); }
+    });
+  });
+  if (typeof appIndex !== 'undefined') appIndex = null;
+}
+function setEdit(key, e) {
+  if (!db.edits) db.edits = {};
+  if (e) db.edits[key] = e; else delete db.edits[key];
+  save(); applyEdits();
+}
+
 /* ---------- data ---------- */
 async function loadData() {
   course = await (await fetch('data/course.json', { cache: 'no-cache' })).json();
   await Promise.all(course.lessons.map(async (m) => {
     const L = await (await fetch(m.file, { cache: 'no-cache' })).json();
     L.vocab.forEach((v) => { v.key = L.id + ':' + v.id; v.lesson = L.id; words.set(v.key, v); });
+    L.allVocab = L.vocab.slice();
+    L.allVocab.forEach((v) => { v.orig = { tl: v.tl, en: v.en, say: v.say }; });
     lessons.set(L.id, L);
   }));
   buildAmbig();
+  applyEdits();
   migrateRecs();
   try { ref = await (await fetch('data/reference.json', { cache: 'no-cache' })).json(); } catch (e) { ref = null; }
   try { manifest = await (await fetch('audio/manifest.json', { cache: 'no-cache' })).json(); } catch (e) { manifest = {}; }

@@ -1,0 +1,3 @@
+Tagalify v2.02 update
+Copy these files into your tagalify folder on GitHub, replacing the old ones (keep the same folder structure).
+New: search box in the Recording studio; pencil button to edit or remove a word; "Previous word" button in Review.

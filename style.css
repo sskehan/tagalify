@@ -184,3 +184,14 @@ body.full #nav{display:none}
 .letters{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 10px}.letters button{min-width:32px;padding:6px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}.letters button.on{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
 .grow{display:flex;align-items:flex-start;gap:8px;padding:9px 4px;border-bottom:1px solid var(--line)}.grow.link{cursor:pointer}.grow .dot{margin-top:7px;flex:none}
 .gmain{flex:1;line-height:1.4}.gmain em{color:var(--mute)}.gpg{color:var(--mute);flex:none;margin-top:3px}.gnote{color:var(--mute)}
+/* v2.02: studio search and word editing */
+.sedit{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card,var(--soft));color:inherit;font:inherit;font-size:1rem;margin:4px 0 10px}
+.ssearch{margin-top:0}
+.sform{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.sform label{display:block;font-size:.85rem;color:var(--mute)}
+.sform .sen{display:block;color:var(--mute);font-size:.8rem;margin:2px 0}
+.srow-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.srow-btns .btn{width:auto;flex:1 1 auto;padding:10px 14px}
+.btn.danger{color:var(--bad)}
+.stxt .slab{color:var(--pri);font-size:.75rem}
+details.card summary{cursor:pointer;font-weight:600;margin-bottom:6px}

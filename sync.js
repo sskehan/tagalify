@@ -199,7 +199,7 @@ async function dbxSync(manual) {
   } finally {
     syncing = false;
   }
-  if (restored) { applySettings(); render(true); } else refreshSyncCard();
+  if (restored) { applyEdits(); applySettings(); render(true); } else refreshSyncCard();
   return true;
 }
 

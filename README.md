@@ -1,4 +1,4 @@
-# Tagalify v2.01
+# Tagalify v2.02
 
 A complete, offline study guide for learning Tagalog, built for native English speakers starting from zero. It installs on Android as an app (a Progressive Web App) and works without a connection after the first visit.
 
@@ -107,6 +107,11 @@ Then upload the changed files to GitHub. Your progress on the phone is kept.
 Progress and recordings are stored on the phone, and copied to your own Dropbox if you connect it. Nothing is sent anywhere else. You can also save a backup file of your progress from **More › Backup file**.
 
 ## Version history
+
+**2.02**
+- Recording studio: search box finds any word or sentence in every lesson (Tagalog or English).
+- Recording studio: pencil button edits a word's Tagalog and English, or removes it. Edits show in word lists, review and lessons' word boxes, are backed up with your progress, and can be undone from "Your edited and removed words".
+- Review: "Previous word" button steps back one word and undoes its answer.
 
 **2.01**
 - Fixed: words that differ only by accent marks (kaibigán / káibigan / kaíbigan, punò / punô) now record and play separately. Other recordings are unchanged.

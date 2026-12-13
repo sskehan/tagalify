@@ -345,11 +345,21 @@ function practiceDone(v, L) {
 
 /* ---------- REVIEW ---------- */
 function viewReview(v) {
-  if (!v.list) { v.list = shuffle(dueKeys()).slice(0, 30); v.i = 0; v.total = v.list.length; v.show = false; v.dir = {}; v.n = 0; }
+  if (!v.list) { v.list = shuffle(dueKeys()).slice(0, 30); v.i = 0; v.total = v.list.length; v.show = false; v.dir = {}; v.n = 0; v.hist = []; }
+  if (!v.hist) v.hist = [];
+  const undo = () => {
+    const hh = v.hist.pop();
+    if (!hh) return;
+    db.cards[hh.key] = hh.card;
+    const lg = logToday(); lg.reviews = Math.max(0, lg.reviews - 1); lg.act = Math.max(0, lg.act - 1); v.n = Math.max(0, v.n - 1);
+    if (hh.requeued && v.list[v.list.length - 1] === hh.key) v.list.pop();
+    v.i = hh.i; v.show = false; save(); render();
+  };
   if (v.i >= v.list.length) {
     add(topbar('Review', ''), h('div', { class: 'card center' }, h('div', { class: 'big' }, v.total ? '\u{1F31F}' : '✅'),
       h('b', {}, v.total ? 'Review done' : 'Nothing to review right now'),
       h('p', {}, v.total ? v.n + ' answers today. See you tomorrow.' : 'Learn some words in a lesson and they will show up here.'),
+      v.hist.length ? h('button', { class: 'btn ghost block', onclick: undo }, '← Previous word') : null,
       h('button', { class: 'btn block', onclick: back }, 'Done')));
     return;
   }
@@ -368,11 +378,13 @@ function viewReview(v) {
         w.note ? h('div', { class: 'box tip' }, h('p', {}, rich(w.note))) : null) : null),
     v.show ? h('div', { class: 'rates' }, [['Again', 0], ['Hard', 1], ['Good', 2], ['Easy', 3]].map(([lab, q]) =>
       h('button', { class: 'rate r' + q, onclick: () => {
+        v.hist.push({ key, card: JSON.parse(JSON.stringify(c)), i: v.i, requeued: q === 0 });
         rate(c, q); logToday().reviews++; logToday().act++; v.n++;
         if (q === 0) v.list.push(key);
         v.i++; v.show = false; save(); render();
       } }, h('b', {}, lab), h('small', {}, previewInt(c, q)))))
-      : h('div', { class: 'pager' }, h('button', { class: 'btn block', onclick: () => { v.show = true; render(); if (d === 'et') say(w.tl); } }, 'Show answer')));
+      : h('div', { class: 'pager' }, h('button', { class: 'btn block', onclick: () => { v.show = true; render(); if (d === 'et') say(w.tl); } }, 'Show answer')),
+    v.hist.length ? h('button', { class: 'btn ghost block', onclick: undo }, '← Previous word') : null);
   if (d === 'te') setTimeout(() => { if (stack[stack.length - 1] === v && v.list[v.i] === key && !v.show) say(w.tl); }, 250);
 }
 
@@ -683,24 +695,44 @@ async function startRec(text, done) {
   return true;
 }
 function studioItems(L) {
-  const sents = [], en = new Map();
+  const sents = [], en = new Map(), wk = new Map();
   L.sections.forEach((s) => s.blocks.forEach((b) => { if (b.type === 'examples') b.items.forEach((i) => { if (!sents.includes(i.tl)) { sents.push(i.tl); en.set(i.tl, i.en); } }); }));
   const ws = [];
-  L.vocab.forEach((v) => { if (!ws.includes(v.tl)) { ws.push(v.tl); en.set(v.tl, v.en); } });
-  return { ws, sents, en };
+  L.vocab.forEach((v) => { if (!ws.includes(v.tl)) { ws.push(v.tl); en.set(v.tl, v.en); wk.set(v.tl, v.key); } });
+  return { ws, sents, en, wk };
 }
 function viewStudio(v) {
   if (!v.have) { v.have = new Set(); recKeys().then((ks) => { ks.forEach((k) => v.have.add(k)); if (stack[stack.length - 1] === v) render(true); }); }
   if (v.lid == null) v.lid = course.lessons[0].id;
+  if (v.q == null) v.q = '';
   const L = lessons.get(v.lid), it = studioItems(L);
-  const row = (text) => {
+  const row = (text, en, wkey, lab) => {
     const key = recKey(text);
     const el = h('div', { class: 'srow' });
     const draw = () => {
       const has = v.have.has(key), isRec = v.recording === key;
+      if (wkey && v.editing === wkey) {
+        const w = words.get(wkey), tl = h('input', { type: 'text', class: 'sedit', value: w.tl, 'aria-label': 'Tagalog word', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' }),
+          en2 = h('input', { type: 'text', class: 'sedit', value: w.en, 'aria-label': 'English meaning', autocomplete: 'off' });
+        el.replaceChildren(h('div', { class: 'sform' },
+          h('small', { class: 'sen' }, 'Edit word' + (lab ? ' · ' + lab : '')),
+          h('label', {}, 'Tagalog', tl), h('label', {}, 'English', en2),
+          h('small', { class: 'sen' }, 'Changes the word in word lists, review, lessons’ word boxes and here. Example sentences are not changed. Syncs with your Dropbox backup.'),
+          h('div', { class: 'srow-btns' },
+            h('button', { class: 'btn', onclick: () => {
+              const t = tl.value.trim(), e = en2.value.trim();
+              if (!t) { toast('The Tagalog word cannot be empty'); return; }
+              const o = lessons.get(w.lesson).allVocab.find((x) => x.key === wkey).orig;
+              setEdit(wkey, (t === o.tl && e === o.en) ? null : { tl: t, en: e });
+              v.editing = null; toast('Word updated'); render(true);
+            } }, 'Save'),
+            h('button', { class: 'btn ghost', onclick: () => { v.editing = null; render(true); } }, 'Cancel'),
+            h('button', { class: 'btn ghost danger', onclick: () => { setEdit(wkey, { hide: true, tl: w.orig.tl, en: w.orig.en }); v.editing = null; toast('Word removed'); render(true); } }, 'Remove word'))));
+        return;
+      }
       el.replaceChildren(...[
         h('span', { class: 'dot' + (has ? ' on' : '') }),
-        h('span', { class: 'stxt' }, h('b', {}, text), it.en.get(text) ? h('small', { class: 'sen' }, it.en.get(text)) : null),
+        h('span', { class: 'stxt' }, h('b', {}, text), en ? h('small', { class: 'sen' }, en) : null, lab ? h('small', { class: 'sen slab' }, lab) : null),
         has ? h('button', { class: 'ib', 'aria-label': 'Play recording', onclick: () => say(text) }, '▶') : null,
         h('button', { class: 'ib rec' + (isRec ? ' live' : ''), 'aria-label': isRec ? 'Stop recording' : 'Record ' + text, onclick: async () => {
           if (isRec) { recorder && recorder.stop(); return; }
@@ -708,6 +740,7 @@ function viewStudio(v) {
           const ok = await startRec(text, () => { v.have.add(key); v.recording = null; toast('Saved'); render(true); });
           if (ok) { v.recording = key; draw(); }
         } }, isRec ? '■' : '●'),
+        wkey ? h('button', { class: 'ib', 'aria-label': 'Edit ' + text, onclick: () => { if (recorder) return; v.editing = wkey; render(true); } }, '✎') : null,
         has ? h('button', { class: 'ib', 'aria-label': 'Delete recording', onclick: async () => { await recDel(key); onRecordingChanged(key, true); v.have.delete(key); render(true); } }, '✕') : null].filter(Boolean));
     };
     draw();
@@ -715,16 +748,49 @@ function viewStudio(v) {
   };
   const total = it.ws.length + it.sents.length;
   const done = [...it.ws, ...it.sents].filter((t) => v.have.has(recKey(t))).length;
+  const results = h('div', {});
+  const lessonList = h('div', {});
+  let fill = () => {
+    const q = fold(v.q.trim()), ql = v.q.trim().toLowerCase();
+    results.replaceChildren(); lessonList.replaceChildren();
+    if (!q) {
+      lessonList.append(h('h3', { class: 'unit' }, 'Words'), h('div', { class: 'card tight' }, it.ws.map((t) => row(t, it.en.get(t), it.wk.get(t)))),
+        it.sents.length ? [h('h3', { class: 'unit' }, 'Sentences'), h('div', { class: 'card tight' }, it.sents.map((t) => row(t, it.en.get(t))))] : null);
+      return;
+    }
+    const wsr = [], ssr = [], seen = new Set();
+    orderedLessons().forEach((M) => {
+      const lab = lname(M);
+      M.vocab.forEach((w) => { if ((fold(w.tl).includes(q) || w.en.toLowerCase().includes(ql)) && !seen.has('w' + w.tl)) { seen.add('w' + w.tl); wsr.push([w, lab]); } });
+      M.sections.forEach((sec) => sec.blocks.forEach((b) => { if (b.type === 'examples') b.items.forEach((i) => {
+        if ((fold(i.tl).includes(q) || i.en.toLowerCase().includes(ql)) && !seen.has('s' + i.tl)) { seen.add('s' + i.tl); ssr.push([i, lab]); } }); }));
+    });
+    const cap = 60, nW = wsr.length, nS = ssr.length;
+    if (!nW && !nS) { results.append(h('p', { class: 'foot' }, 'Nothing matches “' + v.q.trim() + '”.')); return; }
+    results.append(h('h3', { class: 'unit' }, nW + ' word' + (nW === 1 ? '' : 's') + ' and ' + nS + ' sentence' + (nS === 1 ? '' : 's') + ' found'));
+    if (nW) results.append(h('h3', { class: 'unit' }, 'Words'), h('div', { class: 'card tight' }, wsr.slice(0, cap).map(([w, lab]) => row(w.tl, w.en, w.key, lab))));
+    if (nS) results.append(h('h3', { class: 'unit' }, 'Sentences'), h('div', { class: 'card tight' }, ssr.slice(0, cap).map(([i, lab]) => row(i.tl, i.en, null, lab))));
+    if (nW > cap || nS > cap) results.append(h('p', { class: 'foot' }, 'Showing the first ' + cap + ' of each. Type more letters to narrow it down.'));
+  };
+  const edits = Object.keys(db.edits || {});
+  const search = h('input', { type: 'search', class: 'sedit ssearch', placeholder: 'Search every lesson (Tagalog or English)', value: v.q, 'aria-label': 'Search words and sentences',
+    autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', oninput: (e) => { v.q = e.target.value; fill(); } });
+  const extras = h('div', {}, edits.length ? h('details', { class: 'card' }, h('summary', {}, 'Your edited and removed words (' + edits.length + ')'),
+      edits.map((k) => { const e = db.edits[k], o = words.get(k) ? words.get(k).orig : e;
+        return h('div', { class: 'srow' }, h('span', { class: 'stxt' }, h('b', {}, e.hide ? (e.tl || k) : o.tl + ' → ' + e.tl), h('small', { class: 'sen' }, e.hide ? 'Removed' : (e.en || o.en))),
+          h('button', { class: 'btn ghost', onclick: () => { setEdit(k, null); toast('Word restored'); render(true); } }, 'Undo')); })) : null, v.mic || (v.mic = micCard()));
+  const fillOrig = fill;
+  fill = () => { fillOrig(); extras.style.display = v.q.trim() ? 'none' : ''; };
+  fill();
   add(topbar('Recording studio', done + ' of ' + total + ' recorded in this lesson', h('img', { class: 'tb-logo', src: 'icon-192.png', alt: '', width: 34, height: 34 })),
     h('div', { class: 'card' },
-      h('p', {}, 'Tap the red dot, say the word clearly, tap the square to stop. Your voice replaces the phone’s computer voice everywhere in the app. When you are happy, tap Export and put the files in the audio folder of the app on GitHub.'),
+      search,
+      h('p', {}, 'Tap the red dot, say the word clearly, tap the square to stop. Tap the pencil to correct a word. Your voice replaces the phone’s computer voice everywhere in the app. When you are happy, tap Export and put the files in the audio folder of the app on GitHub.'),
       h('label', { class: 'setrow' }, h('span', {}, 'Lesson'),
         h('select', { onchange: (e) => { v.lid = e.target.value; render(); } },
           course.lessons.map((m) => h('option', { value: m.id, selected: m.id === v.lid }, (isNaN(+m.label) ? '' : m.label + '. ') + m.title)))),
       h('button', { class: 'btn block', onclick: exportAudio }, '⬇ Export all recordings (zip)')),
-    v.mic || (v.mic = micCard()),
-    h('h3', { class: 'unit' }, 'Words'), h('div', { class: 'card tight' }, it.ws.map(row)),
-    it.sents.length ? [h('h3', { class: 'unit' }, 'Sentences'), h('div', { class: 'card tight' }, it.sents.map(row))] : null);
+    extras, results, lessonList);
 }
 async function exportAudio() {
   const keys = await recKeys();
