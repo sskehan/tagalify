@@ -755,7 +755,7 @@ function viewStudio(v) {
     results.replaceChildren(); lessonList.replaceChildren();
     if (!q) {
       lessonList.append(h('h3', { class: 'unit' }, 'Words'), h('div', { class: 'card tight' }, it.ws.map((t) => row(t, it.en.get(t), it.wk.get(t)))),
-        it.sents.length ? [h('h3', { class: 'unit' }, 'Sentences'), h('div', { class: 'card tight' }, it.sents.map((t) => row(t, it.en.get(t))))] : null);
+        ...(it.sents.length ? [h('h3', { class: 'unit' }, 'Sentences'), h('div', { class: 'card tight' }, it.sents.map((t) => row(t, it.en.get(t))))] : []));
       return;
     }
     const wsr = [], ssr = [], seen = new Set();

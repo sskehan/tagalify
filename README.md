@@ -1,4 +1,4 @@
-# Tagalify v2.02
+# Tagalify v2.03
 
 A complete, offline study guide for learning Tagalog, built for native English speakers starting from zero. It installs on Android as an app (a Progressive Web App) and works without a connection after the first visit.
 
@@ -107,6 +107,9 @@ Then upload the changed files to GitHub. Your progress on the phone is kept.
 Progress and recordings are stored on the phone, and copied to your own Dropbox if you connect it. Nothing is sent anywhere else. You can also save a backup file of your progress from **More › Backup file**.
 
 ## Version history
+
+**2.03**
+- Fixed: the Recording studio showed "[object HTMLHeadingElement]" in place of the Sentences list.
 
 **2.02**
 - Recording studio: search box finds any word or sentence in every lesson (Tagalog or English).

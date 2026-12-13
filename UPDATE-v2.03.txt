@@ -1,0 +1,4 @@
+Tagalify v2.03 update
+Copy these files into your tagalify folder on GitHub, replacing the old ones (keep the same folder structure).
+Fixed: the Recording studio showed "[object HTMLHeadingElement]" instead of the Sentences list.
+This pack also contains everything from v2.02, so it works whether or not you installed 2.02.
