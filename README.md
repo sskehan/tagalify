@@ -1,4 +1,4 @@
-# Tagalify v2.03
+# Tagalify v2.03 
 
 A complete, offline study guide for learning Tagalog, built for native English speakers starting from zero. It installs on Android as an app (a Progressive Web App) and works without a connection after the first visit.
 
